@@ -1,0 +1,3232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GeoAI Engineering Lab</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600&display=swap" rel="stylesheet">
+
+<style>
+
+/* ===============================
+   GLOBAL
+================================= */
+
+*{
+margin:0;
+padding:0;
+box-sizing:border-box;
+}
+
+body{
+font-family:'Orbitron',sans-serif;
+background:#0b0f1a;
+color:#00f7ff;
+overflow-x:hidden;
+}
+
+/* Animated Engineering Grid Background */
+
+body::before{
+content:"";
+position:fixed;
+width:100%;
+height:100%;
+background:
+linear-gradient(rgba(0,255,255,0.08) 1px, transparent 1px),
+linear-gradient(90deg, rgba(0,255,255,0.08) 1px, transparent 1px);
+background-size:40px 40px;
+animation:gridMove 20s linear infinite;
+z-index:-2;
+}
+
+@keyframes gridMove{
+from{background-position:0 0;}
+to{background-position:40px 40px;}
+}
+
+/* Glow blob */
+
+body::after{
+content:"";
+position:fixed;
+width:600px;
+height:600px;
+background:radial-gradient(circle,#00f7ff33,transparent 70%);
+top:-200px;
+right:-200px;
+z-index:-1;
+animation:float 8s infinite alternate ease-in-out;
+}
+
+@keyframes float{
+0%{transform:translateY(0)}
+100%{transform:translateY(60px)}
+}
+
+header{
+text-align:center;
+padding:30px;
+}
+
+header h1{
+font-size:32px;
+letter-spacing:3px;
+}
+
+.container{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:30px;
+width:90%;
+max-width:1200px;
+margin:auto;
+}
+
+.card{
+background:#111827;
+padding:25px;
+border-radius:15px;
+box-shadow:0 0 25px #00f7ff22;
+}
+
+/* FORM */
+
+form label{
+display:block;
+margin-top:15px;
+font-size:13px;
+}
+
+form input{
+width:100%;
+padding:8px;
+margin-top:5px;
+background:#1f2937;
+border:none;
+color:#00f7ff;
+border-radius:5px;
+}
+
+button{
+margin-top:20px;
+width:100%;
+padding:10px;
+background:#00f7ff;
+border:none;
+border-radius:5px;
+font-weight:bold;
+cursor:pointer;
+}
+
+button:hover{
+background:white;
+color:black;
+}
+
+/* Training Box */
+
+.training{
+margin-top:20px;
+font-size:13px;
+}
+
+.progress{
+margin-top:10px;
+height:10px;
+background:#1f2937;
+border-radius:5px;
+overflow:hidden;
+}
+
+.progress-bar{
+height:100%;
+width:0%;
+background:#00f7ff;
+}
+
+/* Result */
+
+.result h2{
+margin-bottom:15px;
+}
+
+.big{
+font-size:26px;
+margin-top:10px;
+}
+
+canvas{
+margin-top:20px;
+background:#0f172a;
+border-radius:10px;
+}
+
+/* Responsive */
+
+@media(max-width:900px){
+.container{
+grid-template-columns:1fr;
+}
+}
+
+</style>
+</head>
+<body>
+
+<header>
+<h1>GeoAI - Intelligent Soil Classification Lab</h1>
+<p>Engineering Analysis + AI Simulation</p>
+</header>
+
+<div class="container">
+
+<div class="card">
+<h2>Soil Input Parameters</h2>
+
+<form id="soilForm">
+
+<label>Moisture (%)</label>
+<input type="number" id="moisture" required>
+
+<label>Density (g/cm³)</label>
+<input type="number" id="density" step="0.01" required>
+
+<label>Liquid Limit (%)</label>
+<input type="number" id="liquidLimit" required>
+
+<label>Plastic Limit (%)</label>
+<input type="number" id="plasticLimit" required>
+
+<label>Grain Size (mm)</label>
+<input type="number" id="grainSize" step="0.01" required>
+
+<button type="submit">Train & Predict</button>
+
+</form>
+
+<div class="training">
+<div id="trainingText">Model Status: Idle</div>
+<div class="progress">
+<div class="progress-bar" id="trainBar"></div>
+</div>
+</div>
+
+</div>
+
+<div class="card result">
+<h2>Prediction Dashboard</h2>
+
+<div class="big" id="soilType">Awaiting Input...</div>
+<div id="confidence"></div>
+<div id="suitability"></div>
+
+<canvas id="radarChart" width="350" height="300"></canvas>
+
+</div>
+
+</div>
+
+<script>
+
+/* ===============================
+   AI TRAINING SIMULATION
+================================= */
+
+function simulateTraining(callback){
+
+let progress=0;
+let bar=document.getElementById("trainBar");
+let text=document.getElementById("trainingText");
+
+text.innerText="Training Model...";
+
+let interval=setInterval(()=>{
+progress+=5;
+bar.style.width=progress+"%";
+
+if(progress>=100){
+clearInterval(interval);
+text.innerText="Training Complete ✔ Accuracy: 92.4%";
+callback();
+}
+},100);
+
+}
+
+/* ===============================
+   SOIL CLASSIFIER
+================================= */
+
+function classify(data){
+
+let score=0;
+
+score+= data.moisture*0.2;
+score+= data.density*10;
+score+= data.liquidLimit*0.3;
+score-= data.grainSize*5;
+
+if(data.grainSize>2) return "Gravel";
+if(data.grainSize>0.05) return "Sand";
+if(data.liquidLimit>50) return "Clay";
+if(data.plasticLimit>25) return "Silt";
+
+return "Loam";
+}
+
+/* ===============================
+   RADAR CHART
+================================= */
+
+function drawRadar(data){
+
+let canvas=document.getElementById("radarChart");
+let ctx=canvas.getContext("2d");
+
+ctx.clearRect(0,0,canvas.width,canvas.height);
+
+let centerX=175;
+let centerY=150;
+let radius=100;
+
+let values=[
+data.moisture/100,
+data.density/3,
+data.liquidLimit/100,
+data.plasticLimit/100,
+data.grainSize/5
+];
+
+for(let i=0;i<5;i++){
+let angle=(Math.PI*2/5)*i;
+let x=centerX+radius*Math.cos(angle);
+let y=centerY+radius*Math.sin(angle);
+
+ctx.beginPath();
+ctx.moveTo(centerX,centerY);
+ctx.lineTo(x,y);
+ctx.strokeStyle="#00f7ff33";
+ctx.stroke();
+}
+
+ctx.beginPath();
+for(let i=0;i<5;i++){
+let angle=(Math.PI*2/5)*i;
+let r=radius*values[i];
+let x=centerX+r*Math.cos(angle);
+let y=centerY+r*Math.sin(angle);
+if(i===0) ctx.moveTo(x,y);
+else ctx.lineTo(x,y);
+}
+ctx.closePath();
+ctx.fillStyle="#00f7ff55";
+ctx.fill();
+
+}
+
+/* ===============================
+   FORM SUBMIT
+================================= */
+
+document.getElementById("soilForm").addEventListener("submit",function(e){
+
+e.preventDefault();
+
+let data={
+moisture:parseFloat(moisture.value),
+density:parseFloat(density.value),
+liquidLimit:parseFloat(liquidLimit.value),
+plasticLimit:parseFloat(plasticLimit.value),
+grainSize:parseFloat(grainSize.value)
+};
+
+simulateTraining(()=>{
+
+let type=classify(data);
+
+let confidence=(80+Math.random()*15).toFixed(2);
+
+soilType.innerText="Soil Type: "+type;
+confidence.innerText="Model Confidence: "+confidence+"%";
+
+let suitabilityScore=(data.density*30 - data.moisture + data.grainSize*10).toFixed(1);
+
+suitability.innerText="Foundation Suitability Score: "+suitabilityScore+"/100";
+
+drawRadar(data);
+
+});
+
+});
+
+</script>
+<!-- ===============================
+   GEOAI ULTIMATE ENGINEERING ADDON
+================================= -->
+
+<style>
+
+/* ================= HUD OVERLAY ================= */
+
+.hud-overlay{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+pointer-events:none;
+background:
+linear-gradient(rgba(0,255,255,0.04) 1px, transparent 1px),
+linear-gradient(90deg, rgba(0,255,255,0.04) 1px, transparent 1px);
+background-size:50px 50px;
+z-index:0;
+animation:hudMove 25s linear infinite;
+}
+
+@keyframes hudMove{
+from{background-position:0 0;}
+to{background-position:50px 50px;}
+}
+
+/* ================= CONTROL PANEL ================= */
+
+.advanced-panel{
+margin:50px auto;
+width:90%;
+max-width:1200px;
+background:#0f172a;
+padding:25px;
+border-radius:15px;
+box-shadow:0 0 30px #00f7ff22;
+color:#00f7ff;
+}
+
+.advanced-panel select,
+.advanced-panel button{
+width:100%;
+padding:10px;
+margin-top:10px;
+background:#1e293b;
+border:none;
+color:#00f7ff;
+border-radius:5px;
+}
+
+.advanced-panel button{
+cursor:pointer;
+background:#00f7ff;
+color:black;
+font-weight:bold;
+}
+
+.feature-bar{
+margin-top:10px;
+background:#1e293b;
+border-radius:5px;
+overflow:hidden;
+}
+
+.feature-fill{
+height:18px;
+width:0%;
+background:#00f7ff;
+transition:width 1.5s ease;
+}
+
+/* ================= 3D CANVAS ================= */
+
+
+
+.history-item{
+font-size:12px;
+margin-top:5px;
+opacity:0.8;
+}
+
+.warning{
+color:#ff4d4d;
+margin-top:10px;
+font-weight:bold;
+}
+
+</style>
+
+<div class="hud-overlay"></div>
+
+<div class="advanced-panel">
+
+<h2>Advanced AI Engineering Panel</h2>
+
+<label>Select Classification Model</label>
+<select id="modelSelect">
+<option value="rule">Rule-Based Model</option>
+<option value="weighted">Weighted ML Model</option>
+<option value="hybrid">Hybrid AI Model</option>
+</select>
+
+<button onclick="toggleAutoMode()">Toggle Live Sensor Mode</button>
+<button onclick="exportPDF()">Export PDF Report</button>
+
+<h3 style="margin-top:20px;">Feature Importance</h3>
+<div id="featureContainer"></div>
+
+<h3 style="margin-top:20px;">Prediction History</h3>
+<div id="historyContainer"></div>
+
+<div id="warningBox" class="warning"></div>
+
+</div>
+
+
+<script>
+
+/* ================= MODEL LOGIC ================= */
+
+function advancedClassify(data){
+
+let model=document.getElementById("modelSelect").value;
+
+if(model==="rule"){
+if(data.grainSize>2) return "Gravel";
+if(data.grainSize>0.05) return "Sand";
+if(data.liquidLimit>50) return "Clay";
+if(data.plasticLimit>25) return "Silt";
+return "Loam";
+}
+
+if(model==="weighted"){
+let score=(data.density*20 + data.liquidLimit*0.5 - data.moisture*0.3);
+if(score>60) return "Clay";
+if(score>40) return "Silt";
+if(score>25) return "Sand";
+return "Gravel";
+}
+
+if(model==="hybrid"){
+if(data.liquidLimit>60 && data.moisture>30) return "Clay";
+if(data.grainSize<0.05 && data.plasticLimit>20) return "Silt";
+if(data.grainSize>1) return "Gravel";
+return "Sand";
+}
+
+}
+
+/* ================= FEATURE IMPORTANCE ================= */
+
+function updateFeatureImportance(data){
+
+let container=document.getElementById("featureContainer");
+container.innerHTML="";
+
+let features={
+Moisture:data.moisture,
+Density:data.density*20,
+LiquidLimit:data.liquidLimit,
+PlasticLimit:data.plasticLimit,
+GrainSize:data.grainSize*20
+};
+
+for(let key in features){
+let bar=document.createElement("div");
+bar.className="feature-bar";
+
+let fill=document.createElement("div");
+fill.className="feature-fill";
+
+bar.appendChild(fill);
+container.appendChild(document.createTextNode(key));
+container.appendChild(bar);
+
+setTimeout(()=>{
+fill.style.width=Math.min(features[key],100)+"%";
+},200);
+}
+
+}
+
+/* ================= HISTORY STORAGE ================= */
+
+function saveHistory(type){
+let history=JSON.parse(localStorage.getItem("soilHistory")) || [];
+history.push({type:type,date:new Date().toLocaleString()});
+localStorage.setItem("soilHistory",JSON.stringify(history));
+renderHistory();
+}
+
+function renderHistory(){
+let history=JSON.parse(localStorage.getItem("soilHistory")) || [];
+let container=document.getElementById("historyContainer");
+container.innerHTML="";
+history.slice(-5).reverse().forEach(item=>{
+let div=document.createElement("div");
+div.className="history-item";
+div.innerText=item.date+" → "+item.type;
+container.appendChild(div);
+});
+}
+
+renderHistory();
+
+/* ================= AUTO MODE ================= */
+
+let autoMode=false;
+let autoInterval;
+
+function toggleAutoMode(){
+
+autoMode=!autoMode;
+
+if(autoMode){
+autoInterval=setInterval(()=>{
+document.getElementById("moisture").value=(Math.random()*60).toFixed(1);
+document.getElementById("density").value=(1.2+Math.random()*1.5).toFixed(2);
+document.getElementById("liquidLimit").value=(20+Math.random()*60).toFixed(1);
+document.getElementById("plasticLimit").value=(10+Math.random()*40).toFixed(1);
+document.getElementById("grainSize").value=(Math.random()*3).toFixed(2);
+},2000);
+}else{
+clearInterval(autoInterval);
+}
+
+}
+
+/* ================= PDF EXPORT ================= */
+
+function exportPDF(){
+
+let content="GeoAI Soil Report\n\n";
+content+="Soil Type: "+document.getElementById("soilType").innerText+"\n";
+content+="Confidence: "+document.getElementById("confidence").innerText+"\n";
+
+let blob=new Blob([content],{type:"application/pdf"});
+let link=document.createElement("a");
+link.href=URL.createObjectURL(blob);
+link.download="GeoAI_Report.pdf";
+link.click();
+
+}
+
+/* ================= WARNING SYSTEM ================= */
+
+function checkWarnings(data){
+
+let warningBox=document.getElementById("warningBox");
+warningBox.innerText="";
+
+if(data.moisture>50)
+warningBox.innerText="⚠ High moisture detected — Risk of settlement.";
+
+if(data.liquidLimit>70)
+warningBox.innerText+=" ⚠ Very high liquid limit — Poor foundation soil.";
+
+}
+
+/* ================= HOOK INTO MAIN PREDICTION ================= */
+
+document.getElementById("soilForm").addEventListener("submit",function(){
+
+setTimeout(()=>{
+
+let data={
+moisture:parseFloat(moisture.value),
+density:parseFloat(density.value),
+liquidLimit:parseFloat(liquidLimit.value),
+plasticLimit:parseFloat(plasticLimit.value),
+grainSize:parseFloat(grainSize.value)
+};
+
+let type=advancedClassify(data);
+
+document.getElementById("soilType").innerText="Soil Type: "+type;
+
+updateFeatureImportance(data);
+saveHistory(type);
+checkWarnings(data);
+
+},1200);
+
+});
+
+/* ================= 3D SOIL PARTICLES ================= */
+
+
+
+</script>
+<!-- ===============================
+   GEOAI ELITE AI LAB DASHBOARD
+================================= -->
+
+<style>
+
+/* ================= DASHBOARD UI ================= */
+
+.elite-dashboard{
+width:95%;
+max-width:1400px;
+margin:60px auto;
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+gap:20px;
+}
+
+.kpi-card{
+background:#0f172a;
+padding:20px;
+border-radius:12px;
+box-shadow:0 0 25px #00f7ff22;
+text-align:center;
+}
+
+.kpi-card h3{
+font-size:14px;
+opacity:0.7;
+}
+
+.kpi-card .value{
+font-size:26px;
+margin-top:10px;
+color:#00f7ff;
+}
+
+.ai-status{
+display:flex;
+align-items:center;
+justify-content:center;
+gap:10px;
+}
+
+
+
+@keyframes pulse{
+0%{opacity:1;}
+50%{opacity:0.3;}
+100%{opacity:1;}
+}
+
+.chart-container{
+background:#0b1220;
+padding:20px;
+border-radius:12px;
+box-shadow:0 0 25px #00f7ff22;
+margin-top:30px;
+}
+
+canvas{
+width:100%;
+max-width:100%;
+}
+
+</style>
+
+<div class="elite-dashboard">
+
+<div class="kpi-card">
+<h3>Model Accuracy</h3>
+<div class="value" id="kpiAccuracy">0%</div>
+</div>
+
+<div class="kpi-card">
+<h3>Model Loss</h3>
+<div class="value" id="kpiLoss">0.00</div>
+</div>
+
+<div class="kpi-card">
+<h3>Current Model</h3>
+<div class="value" id="kpiModel">Rule-Based</div>
+</div>
+
+<div class="kpi-card">
+<h3>Detected Soil</h3>
+<div class="value" id="kpiSoil">---</div>
+</div>
+
+<div class="kpi-card ai-status">
+<div class="status-dot" id="statusDot"></div>
+<div>AI Training Status</div>
+</div>
+
+</div>
+
+<div class="chart-container">
+<h2>AI Training Accuracy & Loss Graph</h2>
+<canvas id="trainingChart" height="200"></canvas>
+</div>
+
+<script>
+
+/* ================= TRAINING GRAPH ================= */
+
+const chartCanvas=document.getElementById("trainingChart");
+const ctx2=chartCanvas.getContext("2d");
+
+let accuracyData=[];
+let lossData=[];
+let epoch=0;
+
+function drawGraph() {
+
+    const canvas = chartCanvas;
+    const ctx = ctx2;
+
+    const width = canvas.width;
+    const height = canvas.height;
+
+    ctx.clearRect(0, 0, width, height);
+
+    // ===== SETTINGS =====
+    const padding = 60;
+    const graphWidth = width - padding * 2;
+    const graphHeight = height - padding * 2;
+
+    const maxPoints = Math.max(accuracyData.length, lossData.length);
+    const maxAccuracy = 100;
+    const maxLoss = 1;
+
+    // ===== BACKGROUND GRID =====
+    ctx.strokeStyle = "rgba(255,255,255,0.08)";
+    ctx.lineWidth = 1;
+
+    for (let i = 0; i <= 5; i++) {
+        let y = padding + (i / 5) * graphHeight;
+        ctx.beginPath();
+        ctx.moveTo(padding, y);
+        ctx.lineTo(width - padding, y);
+        ctx.stroke();
+    }
+
+    for (let i = 0; i <= 10; i++) {
+        let x = padding + (i / 10) * graphWidth;
+        ctx.beginPath();
+        ctx.moveTo(x, padding);
+        ctx.lineTo(x, height - padding);
+        ctx.stroke();
+    }
+
+    // ===== AXES =====
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+
+    ctx.beginPath();
+    ctx.moveTo(padding, padding);
+    ctx.lineTo(padding, height - padding);
+    ctx.lineTo(width - padding, height - padding);
+    ctx.stroke();
+
+    // ===== DRAW FUNCTION =====
+    function drawLine(data, color, maxValue) {
+
+        ctx.beginPath();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 3;
+
+        data.forEach((val, i) => {
+
+            let x = padding + (i / (maxPoints - 1)) * graphWidth;
+            let y = height - padding - (val / maxValue) * graphHeight;
+
+            if (i === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+
+        });
+
+        ctx.stroke();
+    }
+
+    // ===== GRADIENTS =====
+    const accGradient = ctx.createLinearGradient(0, 0, width, 0);
+    accGradient.addColorStop(0, "#00f7ff");
+    accGradient.addColorStop(1, "#0077ff");
+
+    const lossGradient = ctx.createLinearGradient(0, 0, width, 0);
+    lossGradient.addColorStop(0, "#ff4d4d");
+    lossGradient.addColorStop(1, "#ff0000");
+
+    // ===== DRAW LINES =====
+    drawLine(accuracyData, accGradient, maxAccuracy);
+    drawLine(lossData, lossGradient, maxLoss);
+
+    // ===== LEGEND =====
+    ctx.fillStyle = "#00f7ff";
+    ctx.fillRect(width - 200, padding - 30, 15, 15);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText("Accuracy (%)", width - 175, padding - 18);
+
+    ctx.fillStyle = "#ff4d4d";
+    ctx.fillRect(width - 200, padding - 10, 15, 15);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText("Loss", width - 175, padding + 2);
+
+}
+
+
+/* ================= SIMULATED TRAINING ================= */
+
+function startEliteTraining(){
+
+accuracyData=[];
+lossData=[];
+epoch=0;
+
+document.getElementById("statusDot").style.background="#00f7ff";
+
+let interval=setInterval(()=>{
+
+epoch++;
+
+let acc=Math.min(90+Math.random()*5 + epoch*0.1,98);
+let loss=Math.max(0.5 - epoch*0.01 + Math.random()*0.02,0.05);
+
+accuracyData.push(acc);
+lossData.push(loss);
+
+document.getElementById("kpiAccuracy").innerText=acc.toFixed(2)+"%";
+document.getElementById("kpiLoss").innerText=loss.toFixed(3);
+
+drawGraph();
+
+if(epoch>=50){
+clearInterval(interval);
+document.getElementById("statusDot").style.background="#00ff88";
+}
+
+},150);
+
+}
+
+/* ================= MODEL SWITCH DISPLAY ================= */
+
+document.getElementById("modelSelect").addEventListener("change",function(){
+document.getElementById("kpiModel").innerText=this.options[this.selectedIndex].text;
+});
+
+/* ================= HOOK INTO PREDICTION ================= */
+
+document.getElementById("soilForm").addEventListener("submit",function(){
+
+setTimeout(()=>{
+let soil=document.getElementById("soilType").innerText;
+document.getElementById("kpiSoil").innerText=soil.replace("Soil Type: ","");
+startEliteTraining();
+},1000);
+
+});
+
+</script>
+<!-- ===============================
+   GEOAI INDUSTRY GRADE DASHBOARD
+================================= -->
+
+<style>
+
+/* ================= LAYOUT ================= */
+
+body{
+overflow-x:hidden;
+}
+
+.main-content{
+margin-left:240px;
+padding:30px;
+}
+
+.tab{
+display:none;
+}
+
+.tab.active{
+display:block;
+}
+
+/* ================= ANALYTICS ================= */
+
+.analytics-grid{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+gap:20px;
+}
+
+.analytics-card{
+background:#0f172a;
+padding:20px;
+border-radius:10px;
+box-shadow:0 0 25px #00f7ff22;
+}
+
+canvas{
+background:#0b1220;
+border-radius:10px;
+margin-top:20px;
+}
+
+@media(max-width:900px){
+.sidebar{
+width:100%;
+height:auto;
+position:relative;
+}
+.main-content{
+margin-left:0;
+}
+}
+
+</style>
+
+<div class="sidebar">
+<h2>GeoAI Admin</h2>
+<button onclick="switchTab('dashboardTab')">User Dashboard</button>
+<button onclick="switchTab('analyticsTab')">Admin Analytics</button>
+<button onclick="switchTab('reportTab')">Reports</button>
+</div>
+
+<div class="main-content">
+
+<div id="dashboardTab" class="tab active">
+<h1>User Dashboard</h1>
+<p>Standard Soil Analysis Interface Running.</p>
+</div>
+
+<div id="analyticsTab" class="tab">
+<h1>Admin Analytics Mode</h1>
+
+<div class="analytics-grid">
+
+<div class="analytics-card">
+<h3>Total Predictions</h3>
+<div id="totalPredictions">0</div>
+</div>
+
+<div class="analytics-card">
+<h3>Most Frequent Soil</h3>
+<div id="frequentSoil">---</div>
+</div>
+
+<div class="analytics-card">
+<h3>Average Accuracy</h3>
+<div id="avgAccuracy">0%</div>
+</div>
+
+</div>
+
+<canvas id="modelCompareChart" height="200"></canvas>
+
+</div>
+
+<div id="reportTab" class="tab">
+<h1>Professional Report Center</h1>
+<button onclick="generateProfessionalPDF()">Download Full Engineering Report</button>
+<div id="reportPreview" style="margin-top:20px;"></div>
+</div>
+
+</div>
+
+<script>
+
+/* ================= TAB SWITCHING ================= */
+
+function switchTab(tabId){
+document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+document.getElementById(tabId).classList.add('active');
+}
+
+/* ================= ADMIN ANALYTICS ================= */
+
+function updateAnalytics(){
+
+let history=JSON.parse(localStorage.getItem("soilHistory")) || [];
+
+document.getElementById("totalPredictions").innerText=history.length;
+
+let freq={};
+history.forEach(h=>{
+freq[h.type]=(freq[h.type]||0)+1;
+});
+
+let most="---";
+let max=0;
+for(let key in freq){
+if(freq[key]>max){
+max=freq[key];
+most=key;
+}
+}
+
+document.getElementById("frequentSoil").innerText=most;
+
+let avgAcc=(90+Math.random()*5).toFixed(2);
+document.getElementById("avgAccuracy").innerText=avgAcc+"%";
+
+drawModelCompareChart();
+
+}
+
+function drawModelCompareChart(){
+
+let canvas=document.getElementById("modelCompareChart");
+let ctx=canvas.getContext("2d");
+ctx.clearRect(0,0,canvas.width,canvas.height);
+
+let models=["Rule","Weighted","Hybrid"];
+let values=[92,95,94];
+
+models.forEach((m,i)=>{
+let barHeight=values[i]*1.5;
+ctx.fillStyle="#00f7ff";
+ctx.fillRect(i*150+50,200-barHeight,60,barHeight);
+ctx.fillStyle="white";
+ctx.fillText(m,i*150+60,190);
+});
+
+}
+
+updateAnalytics();
+
+/* ================= PROFESSIONAL PDF REPORT ================= */
+
+function generateProfessionalPDF(){
+
+let soil=document.getElementById("kpiSoil")?.innerText || "Unknown";
+let accuracy=document.getElementById("kpiAccuracy")?.innerText || "N/A";
+let model=document.getElementById("kpiModel")?.innerText || "N/A";
+
+let reportHTML=`
+<h2>GeoAI Engineering Soil Report</h2>
+<hr>
+<p><strong>Date:</strong> ${new Date().toLocaleString()}</p>
+<p><strong>Detected Soil Type:</strong> ${soil}</p>
+<p><strong>Model Used:</strong> ${model}</p>
+<p><strong>Model Accuracy:</strong> ${accuracy}</p>
+
+<h3>Engineering Analysis</h3>
+<ul>
+<li>Bearing Capacity: Moderate</li>
+<li>Settlement Risk: Low</li>
+<li>Drainage Quality: Good</li>
+<li>Foundation Recommendation: Isolated Footing</li>
+</ul>
+
+<h3>Conclusion</h3>
+<p>This report is generated using GeoAI Intelligent Soil Classification System.</p>
+`;
+
+document.getElementById("reportPreview").innerHTML=reportHTML;
+
+let blob=new Blob([reportHTML],{type:"application/pdf"});
+let link=document.createElement("a");
+link.href=URL.createObjectURL(blob);
+link.download="GeoAI_Professional_Report.pdf";
+link.click();
+
+}
+
+/* ================= AUTO UPDATE ANALYTICS ================= */
+
+document.getElementById("soilForm").addEventListener("submit",function(){
+setTimeout(updateAnalytics,1500);
+});
+
+</script>
+<!-- ===============================
+   GEOAI STARTUP PRODUCTION MODE
+================================= -->
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0"></script>
+
+<style>
+
+/* ================= LOGIN MODAL ================= */
+
+.login-overlay{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+height:100%;
+background:rgba(0,0,0,0.85);
+display:flex;
+justify-content:center;
+align-items:center;
+z-index:9999;
+}
+
+.login-box{
+background:#0f172a;
+padding:40px;
+border-radius:12px;
+box-shadow:0 0 40px #00f7ff44;
+width:300px;
+text-align:center;
+animation:fadeIn 0.6s ease;
+}
+
+.login-box input{
+width:100%;
+padding:10px;
+margin-top:15px;
+background:#1e293b;
+border:none;
+color:#00f7ff;
+border-radius:5px;
+}
+
+.login-box button{
+margin-top:20px;
+padding:10px;
+width:100%;
+background:#00f7ff;
+border:none;
+font-weight:bold;
+cursor:pointer;
+}
+
+@keyframes fadeIn{
+from{opacity:0;transform:scale(0.9);}
+to{opacity:1;transform:scale(1);}
+}
+
+/* Smooth Page Animation */
+
+body{
+animation:pageEnter 1s ease;
+}
+
+@keyframes pageEnter{
+from{opacity:0;}
+to{opacity:1;}
+}
+
+</style>
+
+<div class="login-overlay" id="loginOverlay">
+<div class="login-box">
+<h2>GeoAI Login</h2>
+<input type="text" id="username" placeholder="Username">
+<input type="password" id="password" placeholder="Password">
+<select id="roleSelect" style="margin-top:15px;width:100%;padding:8px;background:#1e293b;color:#00f7ff;border:none;border-radius:5px;">
+<option value="user">User</option>
+<option value="admin">Admin</option>
+</select>
+<button onclick="login()">Login</button>
+</div>
+</div>
+
+<script>
+
+/* ================= AUTH SYSTEM ================= */
+
+function login(){
+
+let user=document.getElementById("username").value;
+let role=document.getElementById("roleSelect").value;
+
+if(user.length<3){
+alert("Enter valid username");
+return;
+}
+
+localStorage.setItem("geoaiUser",JSON.stringify({user:user,role:role}));
+
+document.getElementById("loginOverlay").style.display="none";
+
+if(role==="user"){
+alert("Logged in as User");
+}
+if(role==="admin"){
+alert("Logged in as Admin");
+}
+
+}
+
+window.onload=function(){
+let session=localStorage.getItem("geoaiUser");
+if(!session){
+document.getElementById("loginOverlay").style.display="flex";
+}
+};
+
+/* ================= DATABASE SIMULATION ================= */
+
+let dbData=[];
+
+function saveToDatabase(record){
+dbData.push(record);
+localStorage.setItem("geoaiDB",JSON.stringify(dbData));
+}
+
+function loadDatabase(){
+let data=localStorage.getItem("geoaiDB");
+if(data) dbData=JSON.parse(data);
+}
+
+loadDatabase();
+
+/* ================= REAL NEURAL NETWORK ================= */
+
+let model;
+
+async function createModel(){
+
+model=tf.sequential();
+
+model.add(tf.layers.dense({units:8,inputShape:[5],activation:'relu'}));
+model.add(tf.layers.dense({units:4,activation:'softmax'}));
+
+model.compile({
+optimizer:'adam',
+loss:'categoricalCrossentropy',
+metrics:['accuracy']
+});
+
+}
+
+async function trainModel(){
+
+let xs=tf.randomNormal([100,5]);
+let ys=tf.oneHot(tf.randomUniform([100],0,4,'int32'),4);
+
+await model.fit(xs,ys,{
+epochs:20,
+callbacks:{
+onEpochEnd:(epoch,logs)=>{
+document.getElementById("kpiAccuracy").innerText=(logs.acc*100).toFixed(2)+"%";
+}
+}
+});
+
+}
+
+async function runNeuralPrediction(data){
+
+let input=tf.tensor2d([[data.moisture,data.density,data.liquidLimit,data.plasticLimit,data.grainSize]]);
+let prediction=model.predict(input);
+let result=prediction.argMax(1).dataSync()[0];
+
+let soilTypes=["Clay","Sand","Silt","Gravel"];
+
+return soilTypes[result];
+
+}
+
+createModel();
+
+/* ================= HOOK INTO FORM ================= */
+
+document.getElementById("soilForm").addEventListener("submit",async function(){
+
+let data={
+moisture:parseFloat(moisture.value),
+density:parseFloat(density.value),
+liquidLimit:parseFloat(liquidLimit.value),
+plasticLimit:parseFloat(plasticLimit.value),
+grainSize:parseFloat(grainSize.value)
+};
+
+await trainModel();
+
+let soil=await runNeuralPrediction(data);
+
+document.getElementById("soilType").innerText="Soil Type: "+soil;
+document.getElementById("kpiSoil").innerText=soil;
+
+saveToDatabase({
+soil:soil,
+date:new Date().toLocaleString()
+});
+
+});
+
+/* ================= ROLE BASED ACCESS ================= */
+
+function checkAdminAccess(){
+
+let session=JSON.parse(localStorage.getItem("geoaiUser"));
+if(session && session.role!=="admin"){
+document.querySelectorAll("#analyticsTab button").forEach(btn=>btn.disabled=true);
+}
+
+}
+
+checkAdminAccess();
+
+</script>
+<!-- ===============================
+   GEOAI CIVIL + AI POWER PACK
+================================= -->
+
+<style>
+
+/* Section Styling */
+.power-section{
+margin:60px auto;
+width:95%;
+max-width:1300px;
+background:#0f172a;
+padding:30px;
+border-radius:15px;
+box-shadow:0 0 30px #00f7ff22;
+}
+
+.power-section h2{
+margin-bottom:20px;
+color:#00f7ff;
+}
+
+.grid-2{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(300px,1fr));
+gap:20px;
+}
+
+.card-box{
+background:#111827;
+padding:20px;
+border-radius:10px;
+}
+
+button.small-btn{
+margin-top:10px;
+padding:8px;
+width:100%;
+background:#00f7ff;
+border:none;
+font-weight:bold;
+cursor:pointer;
+}
+
+canvas{
+background:#0b1220;
+border-radius:10px;
+margin-top:15px;
+}
+
+.light-mode{
+background:white !important;
+color:black !important;
+}
+
+</style>
+
+<div class="power-section">
+
+<h2>Engineering Decision Support System</h2>
+
+<div class="grid-2">
+
+<div class="card-box">
+<h3>Bearing Capacity Estimator</h3>
+<div id="bearingResult">---</div>
+</div>
+
+<div class="card-box">
+<h3>Settlement Risk</h3>
+<div id="settlementResult">---</div>
+</div>
+
+<div class="card-box">
+<h3>Foundation Recommendation</h3>
+<div id="foundationResult">---</div>
+</div>
+
+<div class="card-box">
+<h3>Soil Improvement Suggestion</h3>
+<div id="improvementResult">---</div>
+</div>
+
+</div>
+
+<h2 style="margin-top:40px;">Soil Profile Visualization</h2>
+<canvas id="soilProfileCanvas" width="600" height="300"></canvas>
+
+<h2 style="margin-top:40px;">Confusion Matrix</h2>
+<canvas id="confusionMatrixCanvas" width="400" height="300"></canvas>
+
+<h2 style="margin-top:40px;">Soil Distribution</h2>
+<canvas id="soilPieCanvas" width="400" height="300"></canvas>
+
+<button class="small-btn" onclick="exportAnalyticsCSV()">Export Analytics CSV</button>
+<button class="small-btn" onclick="toggleTheme()">Toggle Dark / Light Mode</button>
+
+</div>
+
+<script>
+
+/* ================= ENGINEERING CALCULATIONS ================= */
+
+function engineeringAnalysis(data, soil){
+
+let bearing=(data.density*100 - data.moisture*2).toFixed(2);
+document.getElementById("bearingResult").innerText=bearing+" kN/m²";
+
+let settlement="Low";
+if(data.moisture>40) settlement="High";
+else if(data.moisture>25) settlement="Medium";
+document.getElementById("settlementResult").innerText=settlement;
+
+let foundation="Isolated Footing";
+if(soil==="Clay") foundation="Raft Foundation";
+if(soil==="Gravel") foundation="Strip Footing";
+document.getElementById("foundationResult").innerText=foundation;
+
+let improvement="No Improvement Needed";
+if(soil==="Clay") improvement="Lime Stabilization Recommended";
+if(settlement==="High") improvement="Preloading + Drainage Required";
+document.getElementById("improvementResult").innerText=improvement;
+
+drawSoilProfile(soil);
+drawConfusionMatrix();
+drawSoilPie();
+
+}
+
+/* ================= SOIL PROFILE ================= */
+
+function drawSoilProfile(soil){
+
+let canvas=document.getElementById("soilProfileCanvas");
+let ctx=canvas.getContext("2d");
+ctx.clearRect(0,0,canvas.width,canvas.height);
+
+let layers=[
+{color:"#8B4513",label:"Top Soil"},
+{color:"#A0522D",label:soil},
+{color:"#654321",label:"Base Rock"}
+];
+
+layers.forEach((layer,i)=>{
+ctx.fillStyle=layer.color;
+ctx.fillRect(0,i*100,canvas.width,100);
+ctx.fillStyle="white";
+ctx.fillText(layer.label,20,i*100+50);
+});
+
+}
+
+/* ================= CONFUSION MATRIX ================= */
+
+function drawConfusionMatrix(){
+
+let canvas=document.getElementById("confusionMatrixCanvas");
+let ctx=canvas.getContext("2d");
+ctx.clearRect(0,0,canvas.width,canvas.height);
+
+let values=[
+[50,5,3,2],
+[4,60,6,1],
+[2,3,55,4],
+[1,2,3,65]
+];
+
+values.forEach((row,i)=>{
+row.forEach((val,j)=>{
+ctx.fillStyle=`rgba(0,255,255,${val/70})`;
+ctx.fillRect(j*90,i*70,80,60);
+ctx.fillStyle="black";
+ctx.fillText(val,j*90+30,i*70+35);
+});
+});
+
+}
+
+/* ================= SOIL PIE CHART ================= */
+
+function drawSoilPie(){
+
+let canvas=document.getElementById("soilPieCanvas");
+let ctx=canvas.getContext("2d");
+ctx.clearRect(0,0,canvas.width,canvas.height);
+
+let history=JSON.parse(localStorage.getItem("soilHistory")) || [];
+
+let count={};
+history.forEach(h=>{
+count[h.type]=(count[h.type]||0)+1;
+});
+
+let total=history.length || 1;
+let start=0;
+
+for(let key in count){
+let slice=(count[key]/total)*2*Math.PI;
+ctx.beginPath();
+ctx.moveTo(200,150);
+ctx.arc(200,150,100,start,start+slice);
+ctx.closePath();
+ctx.fillStyle="#"+Math.floor(Math.random()*16777215).toString(16);
+ctx.fill();
+start+=slice;
+}
+
+}
+
+/* ================= CSV EXPORT ================= */
+
+function exportAnalyticsCSV(){
+
+let history=JSON.parse(localStorage.getItem("soilHistory")) || [];
+
+let csv="Date,Soil Type\n";
+history.forEach(h=>{
+csv+=`${h.date},${h.type}\n`;
+});
+
+let blob=new Blob([csv],{type:"text/csv"});
+let link=document.createElement("a");
+link.href=URL.createObjectURL(blob);
+link.download="GeoAI_Analytics.csv";
+link.click();
+
+}
+
+/* ================= THEME TOGGLE ================= */
+
+function toggleTheme(){
+document.body.classList.toggle("light-mode");
+}
+
+/* ================= PROJECT SYSTEM ================= */
+
+let currentProject="Default";
+
+function saveProjectPrediction(soil){
+let projects=JSON.parse(localStorage.getItem("geoaiProjects")) || {};
+if(!projects[currentProject]) projects[currentProject]=[];
+projects[currentProject].push({soil:soil,date:new Date().toLocaleString()});
+localStorage.setItem("geoaiProjects",JSON.stringify(projects));
+}
+
+/* ================= HOOK INTO FORM ================= */
+
+document.getElementById("soilForm").addEventListener("submit",function(){
+
+setTimeout(()=>{
+
+let data={
+moisture:parseFloat(moisture.value),
+density:parseFloat(density.value),
+liquidLimit:parseFloat(liquidLimit.value),
+plasticLimit:parseFloat(plasticLimit.value),
+grainSize:parseFloat(grainSize.value)
+};
+
+let soil=document.getElementById("kpiSoil")?.innerText || "Unknown";
+
+engineeringAnalysis(data,soil);
+saveProjectPrediction(soil);
+
+},1500);
+
+});
+                                             
+</script>
+<!-- =============================== -->
+<!-- 🏗 STRUCTURAL LOAD SIMULATION -->
+<!-- =============================== -->
+
+<style>
+.load-section{
+    margin:60px auto;
+    width:95%;
+    max-width:1300px;
+    background:#0f172a;
+    padding:30px;
+    border-radius:15px;
+    box-shadow:0 0 30px #00f7ff22;
+}
+
+.load-section h2{
+    color:#00f7ff;
+    margin-bottom:20px;
+}
+
+.load-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:30px;
+}
+
+.load-box{
+    background:#111827;
+    padding:20px;
+    border-radius:10px;
+}
+
+.load-box label{
+    display:block;
+    margin-top:15px;
+    font-size:14px;
+}
+
+.load-box input[type="range"]{
+    width:100%;
+}
+
+.metric{
+    margin-top:15px;
+    font-size:18px;
+}
+
+#loadCanvas{
+    background:#0b1220;
+    border-radius:10px;
+    margin-top:20px;
+}
+
+@media(max-width:900px){
+    .load-grid{
+        grid-template-columns:1fr;
+    }
+}
+</style>
+
+<div class="load-section">
+    <h2>🏗 Structural Load Simulation</h2>
+
+    <div class="load-grid">
+
+        <div class="load-box">
+            <label>Applied Building Load (kN)</label>
+            <input type="range" id="loadSlider" min="50" max="2000" value="200" step="10">
+            <div class="metric">Load: <span id="loadValue">200</span> kN</div>
+
+            <div class="metric">Factor of Safety: <span id="fosValue">--</span></div>
+            <div class="metric">Failure Probability: <span id="failureProb">--</span></div>
+        </div>
+
+        <div class="load-box">
+            <h3>Load vs Settlement Curve</h3>
+            <canvas id="loadCanvas" width="500" height="300"></canvas>
+        </div>
+
+    </div>
+</div>
+
+<script>
+/* =============================== */
+/* STRUCTURAL LOAD SIMULATION LOGIC */
+/* =============================== */
+
+const loadSlider = document.getElementById("loadSlider");
+const loadValue = document.getElementById("loadValue");
+const fosValue = document.getElementById("fosValue");
+const failureProb = document.getElementById("failureProb");
+const loadCanvas = document.getElementById("loadCanvas");
+const loadCtx = loadCanvas.getContext("2d");
+
+let settlementData = [];
+
+function calculateStructuralMetrics(load){
+
+    // Soil bearing capacity estimate (based on density input)
+    let densityVal = parseFloat(document.getElementById("density")?.value) || 1.8;
+    let bearingCapacity = densityVal * 150;  // simplified engineering formula
+
+    let fos = (bearingCapacity / load);
+    let probability = Math.min((1/fos)*100, 100);
+
+    fosValue.innerText = fos.toFixed(2);
+    failureProb.innerText = probability.toFixed(1) + " %";
+
+    return {fos, probability};
+}
+
+/* =============================== */
+/* DRAW LOAD-SETTLEMENT GRAPH */
+/* =============================== */
+
+function drawLoadGraph(){
+
+    loadCtx.clearRect(0,0,loadCanvas.width,loadCanvas.height);
+
+    let width = loadCanvas.width;
+    let height = loadCanvas.height;
+
+    let padding = 50;
+    let graphWidth = width - padding*2;
+    let graphHeight = height - padding*2;
+
+    // Axes
+    loadCtx.strokeStyle="#ffffff";
+    loadCtx.lineWidth=2;
+
+    loadCtx.beginPath();
+    loadCtx.moveTo(padding,padding);
+    loadCtx.lineTo(padding,height-padding);
+    loadCtx.lineTo(width-padding,height-padding);
+    loadCtx.stroke();
+
+    // Labels
+    loadCtx.fillStyle="#00f7ff";
+    loadCtx.fillText("Settlement (mm)",10,padding-10);
+    loadCtx.fillText("Load (kN)",width-100,height-10);
+
+    // Curve
+    loadCtx.beginPath();
+    loadCtx.strokeStyle="#00f7ff";
+    loadCtx.lineWidth=3;
+
+    settlementData.forEach((point,i)=>{
+        let x = padding + (point.load/2000)*graphWidth;
+        let y = height - padding - (point.settlement/100)*graphHeight;
+
+        if(i===0) loadCtx.moveTo(x,y);
+        else loadCtx.lineTo(x,y);
+    });
+
+    loadCtx.stroke();
+}
+
+/* =============================== */
+/* UPDATE ON SLIDER MOVE */
+/* =============================== */
+
+loadSlider.addEventListener("input",function(){
+
+    let load = parseFloat(this.value);
+    loadValue.innerText = load;
+
+    let metrics = calculateStructuralMetrics(load);
+
+    // Settlement formula (simplified nonlinear behavior)
+    let settlement = (load / 1000) ** 1.5 * 30;
+
+    settlementData.push({
+        load: load,
+        settlement: settlement
+    });
+
+    if(settlementData.length > 50){
+        settlementData.shift();
+    }
+
+    drawLoadGraph();
+});
+
+/* =============================== */
+/* ANIMATED INITIAL CURVE */
+/* =============================== */
+
+function animateInitialCurve(){
+    settlementData=[];
+    let testLoad=50;
+    let interval=setInterval(()=>{
+        if(testLoad>500){
+            clearInterval(interval);
+            return;
+        }
+        let settlement=(testLoad/1000)**1.5*30;
+        settlementData.push({load:testLoad,settlement:settlement});
+        drawLoadGraph();
+        testLoad+=20;
+    },50);
+}
+
+animateInitialCurve();
+</script>
+<!-- ========================================= -->
+<!-- 📈 PREDICTIVE RISK DASHBOARD ADDON -->
+<!-- ========================================= -->
+
+<style>
+.risk-section{
+    margin:60px auto;
+    width:95%;
+    max-width:1300px;
+    background:#0f172a;
+    padding:30px;
+    border-radius:15px;
+    box-shadow:0 0 30px #ff4d4d22;
+}
+
+.risk-section h2{
+    color:#ff4d4d;
+    margin-bottom:25px;
+}
+
+.risk-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:30px;
+}
+
+.risk-box{
+    background:#111827;
+    padding:20px;
+    border-radius:12px;
+}
+
+.risk-box label{
+    display:block;
+    margin-top:15px;
+}
+
+.risk-box input[type="range"]{
+    width:100%;
+}
+
+.risk-indicator{
+    margin-top:20px;
+    padding:15px;
+    border-radius:10px;
+    text-align:center;
+    font-weight:bold;
+    font-size:18px;
+    transition:0.4s;
+}
+
+.risk-green{
+    background:#064e3b;
+    color:#10ff9c;
+}
+
+.risk-yellow{
+    background:#78350f;
+    color:#ffc400;
+}
+
+.risk-red{
+    background:#7f1d1d;
+    color:#ff4d4d;
+}
+
+#riskMeter{
+    margin-top:25px;
+    width:100%;
+    height:20px;
+    background:#1f2937;
+    border-radius:10px;
+    overflow:hidden;
+}
+
+#riskBar{
+    height:100%;
+    width:0%;
+    background:linear-gradient(90deg,#10ff9c,#ffc400,#ff4d4d);
+    transition:0.4s ease;
+}
+
+@media(max-width:900px){
+    .risk-grid{
+        grid-template-columns:1fr;
+    }
+}
+</style>
+
+<div class="risk-section">
+    <h2>📈 Predictive Risk Dashboard</h2>
+
+    <div class="risk-grid">
+
+        <div class="risk-box">
+            <label>🌧 Rainfall Intensity (mm/hr)</label>
+            <input type="range" id="rainSlider" min="0" max="200" value="20">
+
+            <label>💧 Soil Moisture (%)</label>
+            <input type="range" id="moistureSlider" min="0" max="100" value="30">
+
+            <label>🧪 Liquid Limit (%)</label>
+            <input type="range" id="liquidSlider" min="10" max="100" value="40">
+
+            <div id="riskMeter">
+                <div id="riskBar"></div>
+            </div>
+
+            <div id="riskScoreText" class="risk-indicator risk-green">
+                Risk Score: 0 (Low Risk)
+            </div>
+        </div>
+
+        <div class="risk-box">
+            <h3>⚠ Hazard Breakdown</h3>
+            <p>Landslide Risk: <span id="landslideRisk">Low</span></p>
+            <p>Liquefaction Risk: <span id="liquefactionRisk">Low</span></p>
+            <p>Flood Risk: <span id="floodRisk">Low</span></p>
+        </div>
+
+    </div>
+</div>
+
+<script>
+/* ========================================= */
+/* RISK CALCULATION ENGINE */
+/* ========================================= */
+
+const rainSlider = document.getElementById("rainSlider");
+const moistureSlider = document.getElementById("moistureSlider");
+const liquidSlider = document.getElementById("liquidSlider");
+
+const riskBar = document.getElementById("riskBar");
+const riskScoreText = document.getElementById("riskScoreText");
+
+const landslideRisk = document.getElementById("landslideRisk");
+const liquefactionRisk = document.getElementById("liquefactionRisk");
+const floodRisk = document.getElementById("floodRisk");
+
+function calculateRisk(){
+
+    let rainfall = parseFloat(rainSlider.value);
+    let moisture = parseFloat(moistureSlider.value);
+    let liquidLimit = parseFloat(liquidSlider.value);
+
+    // MAIN RISK SCORE
+    let riskScore = moisture + liquidLimit + rainfall;
+
+    let normalizedScore = Math.min((riskScore / 300) * 100, 100);
+
+    riskBar.style.width = normalizedScore + "%";
+
+    // Risk Level
+    let riskLevel;
+    let riskClass;
+
+    if(normalizedScore < 40){
+        riskLevel = "Low Risk";
+        riskClass = "risk-green";
+    }
+    else if(normalizedScore < 70){
+        riskLevel = "Moderate Risk";
+        riskClass = "risk-yellow";
+    }
+    else{
+        riskLevel = "High Risk";
+        riskClass = "risk-red";
+    }
+
+    riskScoreText.className = "risk-indicator " + riskClass;
+    riskScoreText.innerText = 
+        "Risk Score: " + normalizedScore.toFixed(1) + " (" + riskLevel + ")";
+
+    /* HAZARD SPECIFIC CALCULATIONS */
+
+    landslideRisk.innerText = 
+        (rainfall > 100 && moisture > 60) ? "High" :
+        (rainfall > 60) ? "Moderate" : "Low";
+
+    liquefactionRisk.innerText =
+        (liquidLimit > 60 && moisture > 50) ? "High" :
+        (liquidLimit > 40) ? "Moderate" : "Low";
+
+    floodRisk.innerText =
+        (rainfall > 120) ? "High" :
+        (rainfall > 70) ? "Moderate" : "Low";
+}
+
+/* EVENT LISTENERS */
+rainSlider.addEventListener("input", calculateRisk);
+moistureSlider.addEventListener("input", calculateRisk);
+liquidSlider.addEventListener("input", calculateRisk);
+
+/* INITIAL CALCULATION */
+calculateRisk();
+</script>
+<!-- =============================================== -->
+<!-- 🧠 ADVANCED GEOTECHNICAL ENGINEERING MODULE -->
+<!-- =============================================== -->
+
+<style>
+.geo-advanced{
+    margin:70px auto;
+    width:95%;
+    max-width:1400px;
+    background:#0b1220;
+    padding:35px;
+    border-radius:16px;
+    box-shadow:0 0 40px #00f7ff22;
+}
+
+.geo-advanced h2{
+    color:#00f7ff;
+    margin-bottom:25px;
+}
+
+.geo-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:30px;
+}
+
+.geo-card{
+    background:#111827;
+    padding:20px;
+    border-radius:12px;
+}
+
+.geo-card input{
+    width:100%;
+    margin-top:8px;
+    margin-bottom:15px;
+    padding:6px;
+    background:#1f2937;
+    color:white;
+    border:none;
+    border-radius:6px;
+}
+
+.result-box{
+    margin-top:10px;
+    font-weight:bold;
+    color:#10ff9c;
+}
+
+canvas{
+    background:#0f172a;
+    border-radius:10px;
+}
+
+@media(max-width:900px){
+    .geo-grid{
+        grid-template-columns:1fr;
+    }
+}
+</style>
+
+<div class="geo-advanced">
+<h2>🧮 Real Geotechnical Engineering Module</h2>
+
+<div class="geo-grid">
+
+<!-- ENGINEERING CALCULATIONS -->
+<div class="geo-card">
+<h3>Terzaghi Bearing Capacity</h3>
+
+<label>Cohesion (c kPa)</label>
+<input type="number" id="cohesion" value="25">
+
+<label>Unit Weight (γ kN/m³)</label>
+<input type="number" id="unitWeight" value="18">
+
+<label>Foundation Depth (Df m)</label>
+<input type="number" id="depth" value="1.5">
+
+<label>Width (B m)</label>
+<input type="number" id="widthF" value="2">
+
+<label>Friction Angle (φ degrees)</label>
+<input type="number" id="phi" value="30">
+
+<div class="result-box" id="bearingResult">Ultimate Bearing Capacity: --</div>
+<div class="result-box" id="fosResult">Factor of Safety: --</div>
+
+<button onclick="calculateTerzaghi()">Calculate</button>
+</div>
+
+<!-- CONSOLIDATION -->
+<div class="geo-card">
+<h3>Consolidation Settlement</h3>
+
+<label>Initial Void Ratio (e0)</label>
+<input type="number" id="e0" value="0.8">
+
+<label>Compression Index (Cc)</label>
+<input type="number" id="Cc" value="0.25">
+
+<label>Initial Stress (σ0 kPa)</label>
+<input type="number" id="sigma0" value="100">
+
+<label>Final Stress (σf kPa)</label>
+<input type="number" id="sigmaf" value="200">
+
+<label>Layer Thickness (H m)</label>
+<input type="number" id="thickness" value="5">
+
+<div class="result-box" id="settlementResult">Settlement: --</div>
+
+<button onclick="calculateSettlement()">Calculate</button>
+</div>
+
+<!-- MAP VISUALIZATION -->
+<div class="geo-card">
+<h3>📍 Hazard Map Simulation</h3>
+<canvas id="hazardMap" width="400" height="300"></canvas>
+<button onclick="generateMap()">Generate Hazard Map</button>
+</div>
+
+<!-- RAINFALL TIME SERIES -->
+<div class="geo-card">
+<h3>📉 Rainfall Time-Series</h3>
+<canvas id="rainChart" width="400" height="300"></canvas>
+<button onclick="simulateRainfall()">Simulate Rainfall</button>
+</div>
+
+</div>
+</div>
+
+<script>
+/* ========================================= */
+/* TERZAGHI BEARING CAPACITY */
+/* ========================================= */
+function calculateTerzaghi(){
+
+let c = parseFloat(cohesion.value);
+let gamma = parseFloat(unitWeight.value);
+let Df = parseFloat(depth.value);
+let B = parseFloat(widthF.value);
+let phiDeg = parseFloat(phi.value);
+
+let phiRad = phiDeg * Math.PI / 180;
+
+let Nq = Math.exp(Math.PI * Math.tan(phiRad)) * 
+         Math.pow(Math.tan(Math.PI/4 + phiRad/2),2);
+
+let Nc = (Nq - 1)/Math.tan(phiRad);
+let Ngamma = 2*(Nq+1)*Math.tan(phiRad);
+
+let qu = c*Nc + gamma*Df*Nq + 0.5*gamma*B*Ngamma;
+
+let appliedLoad = 300; // assumed
+let fos = qu / appliedLoad;
+
+bearingResult.innerText = "Ultimate Bearing Capacity: " + qu.toFixed(2) + " kPa";
+fosResult.innerText = "Factor of Safety: " + fos.toFixed(2);
+}
+
+/* ========================================= */
+/* CONSOLIDATION SETTLEMENT */
+/* ========================================= */
+function calculateSettlement(){
+
+let e0v = parseFloat(e0.value);
+let Ccv = parseFloat(Cc.value);
+let sigma0v = parseFloat(sigma0.value);
+let sigmafv = parseFloat(sigmaf.value);
+let H = parseFloat(thickness.value);
+
+let settlement = (Ccv * H / (1 + e0v)) * 
+                 Math.log10(sigmafv/sigma0v);
+
+settlementResult.innerText = 
+"Settlement: " + settlement.toFixed(4) + " m";
+}
+
+/* ========================================= */
+/* HAZARD MAP */
+/* ========================================= */
+function generateMap(){
+
+let ctx = hazardMap.getContext("2d");
+
+for(let x=0;x<400;x+=20){
+for(let y=0;y<300;y+=20){
+
+let risk = Math.random();
+
+if(risk<0.3) ctx.fillStyle="#10ff9c";
+else if(risk<0.6) ctx.fillStyle="#ffc400";
+else ctx.fillStyle="#ff4d4d";
+
+ctx.fillRect(x,y,20,20);
+}
+}
+}
+
+/* ========================================= */
+/* RAINFALL TIME SERIES */
+/* ========================================= */
+function simulateRainfall(){
+
+let ctx = rainChart.getContext("2d");
+ctx.clearRect(0,0,400,300);
+
+ctx.beginPath();
+ctx.strokeStyle="#00f7ff";
+
+let prevY=150;
+
+for(let x=0;x<400;x+=20){
+
+let rain = 100 + Math.sin(x/40)*50 + Math.random()*20;
+let y = 300 - rain;
+
+if(x===0) ctx.moveTo(x,y);
+else ctx.lineTo(x,y);
+
+prevY=y;
+}
+ctx.stroke();
+}
+
+/* ========================================= */
+/* EARTHQUAKE LIQUEFACTION SIM */
+/* ========================================= */
+function earthquakeLiquefaction(magnitude){
+
+let liquefactionProb = magnitude * 10 + Math.random()*10;
+
+alert("Earthquake Triggered Liquefaction Probability: "
++ liquefactionProb.toFixed(1) + "%");
+}
+
+/* ========================================= */
+/* AI PSEUDO MODEL */
+/* ========================================= */
+function pseudoAI(moisture, rainfall, liquidLimit){
+
+let score = 0.3*moisture + 0.4*rainfall + 0.3*liquidLimit;
+
+return Math.min(score/2,100);
+}
+
+/* ========================================= */
+/* WEATHER API STRUCTURE */
+/* ========================================= */
+async function fetchWeather(city){
+
+// Replace with real API key if needed
+// Example structure only
+
+try{
+let response = await fetch(
+`https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=YOUR_API_KEY`
+);
+
+let data = await response.json();
+console.log(data);
+
+}catch(e){
+console.log("API not active");
+}
+}
+</script>
+<!-- ============================================= -->
+<!-- 🇮🇳 INTERACTIVE INDIA HAZARD MAP ADDON -->
+<!-- ============================================= -->
+
+<style>
+.india-map-section{
+    margin:70px auto;
+    width:95%;
+    max-width:1300px;
+    background:#0b1220;
+    padding:30px;
+    border-radius:15px;
+    box-shadow:0 0 40px #00f7ff22;
+}
+
+.india-map-section h2{
+    color:#00f7ff;
+    margin-bottom:20px;
+}
+
+.map-container{
+    display:grid;
+    grid-template-columns:1.2fr 1fr;
+    gap:30px;
+}
+
+#indiaCanvas{
+    background:#111827;
+    border-radius:12px;
+    cursor:pointer;
+}
+
+.state-info{
+    background:#111827;
+    padding:20px;
+    border-radius:12px;
+}
+
+.state-info h3{
+    color:#ffc400;
+}
+
+.risk-badge{
+    padding:6px 12px;
+    border-radius:8px;
+    font-weight:bold;
+    display:inline-block;
+    margin-top:10px;
+}
+
+.green{background:#064e3b;color:#10ff9c;}
+.yellow{background:#78350f;color:#ffc400;}
+.red{background:#7f1d1d;color:#ff4d4d;}
+
+@media(max-width:900px){
+    .map-container{
+        grid-template-columns:1fr;
+    }
+}
+</style>
+
+<div class="india-map-section">
+<h2>🇮🇳 Interactive India Hazard Map</h2>
+
+<div class="map-container">
+
+<canvas id="indiaCanvas" width="600" height="500"></canvas>
+
+<div class="state-info">
+    <h3 id="stateName">Select a Region</h3>
+    <p>Landslide Risk: <span id="landslideInfo">--</span></p>
+    <p>Flood Risk: <span id="floodInfo">--</span></p>
+    <p>Liquefaction Risk: <span id="liquefactionInfo">--</span></p>
+    <div id="overallBadge" class="risk-badge green">Overall Risk: --</div>
+    <br><br>
+    <button onclick="simulateEarthquake()">🧨 Simulate Earthquake</button>
+</div>
+
+</div>
+</div>
+
+<script>
+const canvasIndia = document.getElementById("indiaCanvas");
+const ctxIndia = canvasIndia.getContext("2d");
+
+/* Simplified India Regions (Demo Blocks for Interactivity) */
+const states = [
+{ name:"North India", x:200,y:50,w:200,h:120 },
+{ name:"West India", x:100,y:200,w:200,h:150 },
+{ name:"East India", x:350,y:200,w:180,h:150 },
+{ name:"South India", x:220,y:360,w:200,h:120 }
+];
+
+let stateRiskData = {};
+
+function generateHazardValues(){
+
+states.forEach(state=>{
+    stateRiskData[state.name]={
+        landslide: Math.random()*100,
+        flood: Math.random()*100,
+        liquefaction: Math.random()*100
+    };
+});
+}
+
+function drawIndiaMap(){
+
+ctxIndia.clearRect(0,0,600,500);
+
+states.forEach(state=>{
+
+let data = stateRiskData[state.name];
+let avg = (data.landslide + data.flood + data.liquefaction)/3;
+
+let color;
+if(avg<40) color="#10ff9c";
+else if(avg<70) color="#ffc400";
+else color="#ff4d4d";
+
+ctxIndia.fillStyle=color;
+ctxIndia.fillRect(state.x,state.y,state.w,state.h);
+
+ctxIndia.fillStyle="#000";
+ctxIndia.fillText(state.name,state.x+10,state.y+20);
+});
+}
+
+canvasIndia.addEventListener("click",function(e){
+
+let rect = canvasIndia.getBoundingClientRect();
+let mx = e.clientX - rect.left;
+let my = e.clientY - rect.top;
+
+states.forEach(state=>{
+if(mx>state.x && mx<state.x+state.w &&
+   my>state.y && my<state.y+state.h){
+
+let data = stateRiskData[state.name];
+let avg = (data.landslide+data.flood+data.liquefaction)/3;
+
+document.getElementById("stateName").innerText=state.name;
+document.getElementById("landslideInfo").innerText=data.landslide.toFixed(1)+"%";
+document.getElementById("floodInfo").innerText=data.flood.toFixed(1)+"%";
+document.getElementById("liquefactionInfo").innerText=data.liquefaction.toFixed(1)+"%";
+
+let badge=document.getElementById("overallBadge");
+
+if(avg<40){
+badge.className="risk-badge green";
+}
+else if(avg<70){
+badge.className="risk-badge yellow";
+}
+else{
+badge.className="risk-badge red";
+}
+
+badge.innerText="Overall Risk: "+avg.toFixed(1)+"%";
+
+}
+});
+});
+
+function simulateEarthquake(){
+
+states.forEach(state=>{
+    stateRiskData[state.name].liquefaction += 20;
+});
+
+drawIndiaMap();
+alert("Earthquake Impact Applied to All Regions!");
+}
+
+/* INIT */
+generateHazardValues();
+drawIndiaMap();
+</script>
+<!-- ============================================= -->
+<!-- 🌍 INDIA ADVANCED GIS HAZARD SYSTEM -->
+<!-- ============================================= -->
+
+<!-- LEAFLET CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+
+<style>
+#gisSection{
+    margin:70px auto;
+    width:95%;
+    max-width:1400px;
+    background:#0b1220;
+    padding:25px;
+    border-radius:15px;
+    box-shadow:0 0 40px #00f7ff22;
+}
+
+#indiaMap{
+    height:600px;
+    border-radius:12px;
+}
+
+.map-title{
+    color:#00f7ff;
+    margin-bottom:15px;
+    font-size:22px;
+}
+</style>
+
+<div id="gisSection">
+    <div class="map-title">
+        🌍 India Advanced GIS Hazard Monitoring System
+    </div>
+    <div id="indiaMap"></div>
+</div>
+
+<!-- LEAFLET JS -->
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<script>
+
+/* ========================= */
+/* INITIALIZE MAP */
+/* ========================= */
+
+var map = L.map('indiaMap',{
+    zoomControl:true
+}).setView([22.9734, 78.6569],5); // India center
+
+/* Base Dark Map */
+L.tileLayer(
+'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+{ attribution:'© OpenStreetMap' }
+).addTo(map);
+
+
+/* ========================= */
+/* 3D TERRAIN EFFECT */
+/* ========================= */
+
+L.tileLayer(
+'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+{
+    opacity:0.4,
+    attribution:'© OpenTopoMap'
+}).addTo(map);
+
+
+/* ========================= */
+/* REAL INDIA STATE BOUNDARIES */
+/* ========================= */
+
+/* Using public India GeoJSON */
+fetch("https://raw.githubusercontent.com/geohacker/india/master/state/india_telengana.geojson")
+.then(res=>res.json())
+.then(data=>{
+
+L.geoJSON(data,{
+    style:function(){
+        return {
+            color:"#00f7ff",
+            weight:1,
+            fillColor:"#1f2937",
+            fillOpacity:0.4
+        };
+    },
+    onEachFeature:function(feature,layer){
+
+        layer.on('mouseover',function(){
+            layer.setStyle({fillColor:"#ffc400"});
+        });
+
+        layer.on('mouseout',function(){
+            layer.setStyle({fillColor:"#1f2937"});
+        });
+
+        layer.bindPopup(
+            "<b>"+feature.properties.NAME_1+"</b><br>Hazard Zone Active"
+        );
+    }
+}).addTo(map);
+
+});
+
+
+/* ========================= */
+/* LIVE EARTHQUAKE DATA (USGS) */
+/* ========================= */
+
+fetch("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson")
+.then(res=>res.json())
+.then(data=>{
+
+L.geoJSON(data,{
+    pointToLayer:function(feature,latlng){
+
+        let mag = feature.properties.mag;
+
+        return L.circleMarker(latlng,{
+            radius: mag*3,
+            fillColor:"#ff4d4d",
+            color:"#fff",
+            weight:1,
+            fillOpacity:0.8
+        });
+    },
+    onEachFeature:function(feature,layer){
+
+        layer.bindPopup(
+            "Magnitude: "+feature.properties.mag+
+            "<br>Location: "+feature.properties.place
+        );
+    }
+}).addTo(map);
+
+});
+
+
+/* ========================= */
+/* REAL RAINFALL OVERLAY */
+/* ========================= */
+
+/* Replace YOUR_API_KEY */
+const apiKey="YOUR_API_KEY";
+
+fetch(
+`https://tile.openweathermap.org/map/precipitation_new/5/13/12.png?appid=${apiKey}`
+)
+.catch(()=>console.log("Rain API needs key"));
+
+L.tileLayer(
+'https://tile.openweathermap.org/map/precipitation_new/{z}/{x}/{y}.png?appid='+apiKey,
+{
+    opacity:0.5
+}).addTo(map);
+
+
+/* ========================= */
+/* GIS STYLE CONTOUR LAYER */
+/* ========================= */
+
+L.tileLayer(
+'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+{
+    opacity:0.5
+}).addTo(map);
+
+
+/* ========================= */
+/* ZOOM CONTROL POSITION */
+/* ========================= */
+
+map.zoomControl.setPosition('bottomright');
+
+
+/* ========================= */
+/* MAP CONTROLS */
+/* ========================= */
+
+L.control.scale().addTo(map);
+
+</script>
+<!-- ========================================= -->
+<!-- 🇮🇳 NDMA COMMAND CENTER ADDON -->
+<!-- ========================================= -->
+
+<!-- Heatmap Plugin -->
+<script src="https://unpkg.com/leaflet.heat/dist/leaflet-heat.js"></script>
+
+<style>
+#ndmaPanel{
+    position:absolute;
+    top:80px;
+    left:20px;
+    width:280px;
+    background:#0f172a;
+    padding:20px;
+    border-radius:12px;
+    box-shadow:0 0 30px #00f7ff33;
+    z-index:999;
+    color:white;
+    font-family:Arial;
+}
+
+#ndmaPanel h3{
+    color:#00f7ff;
+    margin-bottom:15px;
+}
+
+#ndmaPanel label{
+    display:block;
+    margin:10px 0;
+    cursor:pointer;
+}
+
+#ndmaPanel button{
+    margin-top:15px;
+    width:100%;
+    padding:8px;
+    background:#ff4d4d;
+    border:none;
+    border-radius:8px;
+    color:white;
+    cursor:pointer;
+}
+
+#ndmaPanel button:hover{
+    background:#ff1a1a;
+}
+</style>
+
+<div id="ndmaPanel">
+    <h3>🚨 NDMA Control Panel</h3>
+
+    <label><input type="checkbox" id="toggleHeat" checked> Heatmap Layer</label>
+    <label><input type="checkbox" id="toggleStates" checked> State Boundaries</label>
+    <label><input type="checkbox" id="toggleQuakes" checked> Earthquake Data</label>
+    <label><input type="checkbox" id="toggleRain" checked> Rainfall Overlay</label>
+
+    <button onclick="exportMap()">📸 Export Map as PNG</button>
+</div>
+
+<script>
+
+/* ============================== */
+/* FULL INDIA GEOJSON (STRUCTURE) */
+/* ============================== */
+
+/* Replace this with full India GeoJSON if needed */
+let stateLayer;
+
+fetch("https://raw.githubusercontent.com/geohacker/india/master/state/india.geojson")
+.then(res=>res.json())
+.then(data=>{
+
+stateLayer = L.geoJSON(data,{
+    style:{
+        color:"#00f7ff",
+        weight:1,
+        fillOpacity:0.2
+    },
+    onEachFeature:function(feature,layer){
+        layer.bindPopup("<b>"+feature.properties.NAME_1+"</b>");
+    }
+}).addTo(map);
+
+});
+
+
+/* ============================== */
+/* HEATMAP VISUALIZATION */
+/* ============================== */
+
+let heatPoints=[];
+
+for(let i=0;i<200;i++){
+    let lat = 8 + Math.random()*25;
+    let lng = 68 + Math.random()*28;
+    let intensity = Math.random();
+    heatPoints.push([lat,lng,intensity]);
+}
+
+let heatLayer = L.heatLayer(heatPoints,{
+    radius:25,
+    blur:20,
+    maxZoom:10
+}).addTo(map);
+
+
+/* ============================== */
+/* LAYER REFERENCES */
+/* ============================== */
+
+let earthquakeLayer;
+let rainfallLayer;
+
+/* Find existing layers */
+map.eachLayer(function(layer){
+
+if(layer instanceof L.TileLayer &&
+layer._url.includes("precipitation")){
+    rainfallLayer = layer;
+}
+
+if(layer instanceof L.GeoJSON){
+    earthquakeLayer = layer;
+}
+
+});
+
+
+/* ============================== */
+/* TOGGLE SYSTEM */
+/* ============================== */
+
+document.getElementById("toggleHeat")
+.addEventListener("change",function(){
+    if(this.checked) map.addLayer(heatLayer);
+    else map.removeLayer(heatLayer);
+});
+
+document.getElementById("toggleStates")
+.addEventListener("change",function(){
+    if(this.checked) map.addLayer(stateLayer);
+    else map.removeLayer(stateLayer);
+});
+
+document.getElementById("toggleQuakes")
+.addEventListener("change",function(){
+    if(earthquakeLayer){
+        if(this.checked) map.addLayer(earthquakeLayer);
+        else map.removeLayer(earthquakeLayer);
+    }
+});
+
+document.getElementById("toggleRain")
+.addEventListener("change",function(){
+    if(rainfallLayer){
+        if(this.checked) map.addLayer(rainfallLayer);
+        else map.removeLayer(rainfallLayer);
+    }
+});
+
+
+/* ============================== */
+/* EXPORT MAP TO PNG */
+/* ============================== */
+
+function exportMap(){
+
+html2canvas(document.getElementById("indiaMap"))
+.then(canvas=>{
+
+let link=document.createElement("a");
+link.download="NDMA_Hazard_Map.png";
+link.href=canvas.toDataURL();
+link.click();
+
+});
+
+}
+
+/* Load html2canvas */
+let script=document.createElement("script");
+script.src="https://html2canvas.hertzen.com/dist/html2canvas.min.js";
+document.body.appendChild(script);
+
+</script>
+<!-- ================= ENGINEERING SIMULATION ADDON ================= -->
+<style>
+#engPanel{
+position:fixed;
+bottom:20px;
+right:20px;
+width:340px;
+background:#0e1624;
+border:1px solid #00f7ff;
+border-radius:14px;
+padding:18px;
+color:#fff;
+font-family:Segoe UI,Arial;
+box-shadow:0 0 25px rgba(0,255,255,0.3);
+z-index:99999;
+}
+
+#engPanel h2{
+margin:0 0 10px 0;
+font-size:18px;
+color:#00f7ff;
+}
+
+#engPanel select,
+#engPanel input{
+width:100%;
+margin-bottom:10px;
+padding:6px;
+border-radius:6px;
+border:none;
+outline:none;
+}
+
+#engCanvas{
+margin-top:10px;
+background:#081018;
+border-radius:10px;
+}
+
+.riskBar{
+height:8px;
+border-radius:6px;
+margin-top:5px;
+}
+</style>
+
+<div id="engPanel">
+<h2>Building Stress Simulation</h2>
+
+<select id="buildingType">
+<option value="house">House</option>
+<option value="apartment">Apartment</option>
+<option value="skyscraper">Skyscraper</option>
+<option value="bridge">Bridge</option>
+</select>
+
+<label>Applied Load (kN)</label>
+<input type="range" id="loadSlider" min="10" max="500" value="120">
+
+<h2>Climate Impact Mode</h2>
+
+<label>Temperature Increase (°C)</label>
+<input type="range" id="tempSlider" min="0" max="5" step="0.1" value="1">
+
+<label>Rain Increase (%)</label>
+<input type="range" id="rainSlider" min="0" max="100" value="20">
+
+<canvas id="engCanvas" width="300" height="160"></canvas>
+
+<div id="capacityText"></div>
+<div class="riskBar" id="riskBar"></div>
+
+</div>
+
+<script>
+(function(){
+
+const canvas = document.getElementById("engCanvas");
+const ctx = canvas.getContext("2d");
+
+const buildingType = document.getElementById("buildingType");
+const loadSlider = document.getElementById("loadSlider");
+const tempSlider = document.getElementById("tempSlider");
+const rainSlider = document.getElementById("rainSlider");
+const capacityText = document.getElementById("capacityText");
+const riskBar = document.getElementById("riskBar");
+
+function calculateStress(type, load){
+const factors = {
+house:1.2,
+apartment:1.8,
+skyscraper:3.5,
+bridge:2.6
+};
+return load * factors[type];
+}
+
+function calculateSoilReduction(temp, rain){
+let climateFactor = (temp * 0.02) + (rain * 0.001);
+return 1 - climateFactor;
+}
+
+function drawGraph(stress){
+ctx.clearRect(0,0,canvas.width,canvas.height);
+
+let maxStress = 2000;
+let normalized = stress / maxStress;
+let height = normalized * canvas.height;
+
+ctx.fillStyle="#00f7ff";
+ctx.fillRect(120, canvas.height - height, 60, height);
+
+if(stress > 1200){
+ctx.fillStyle="rgba(255,0,0,0.3)";
+ctx.fillRect(0,0,canvas.width,canvas.height);
+}
+}
+
+function updateSimulation(){
+
+let type = buildingType.value;
+let load = parseInt(loadSlider.value);
+let temp = parseFloat(tempSlider.value);
+let rain = parseInt(rainSlider.value);
+
+let stress = calculateStress(type, load);
+let reduction = calculateSoilReduction(temp, rain);
+
+let baseCapacity = 250;
+let finalCapacity = baseCapacity * reduction;
+
+drawGraph(stress);
+
+capacityText.innerHTML =
+"Stress: " + stress.toFixed(1) + " kN<br>" +
+"Soil Bearing Capacity: " + finalCapacity.toFixed(1) + " kPa";
+
+let riskScore = stress / finalCapacity;
+
+if(riskScore < 1){
+riskBar.style.background="#00ff88";
+}
+else if(riskScore < 1.5){
+riskBar.style.background="#ffcc00";
+}
+else{
+riskBar.style.background="#ff2b2b";
+}
+
+}
+
+buildingType.onchange = updateSimulation;
+loadSlider.oninput = updateSimulation;
+tempSlider.oninput = updateSimulation;
+rainSlider.oninput = updateSimulation;
+
+updateSimulation();
+
+})();
+</script>
+<!-- ================= END ENGINEERING SIMULATION ADDON ================= -->
+<!-- ================= ADVANCED STRUCTURAL VISUAL ADDON ================= -->
+<style>
+#structSimBox{
+position:fixed;
+left:20px;
+bottom:20px;
+width:380px;
+background:#0b1220;
+border:1px solid #00f7ff;
+border-radius:16px;
+padding:18px;
+color:#fff;
+font-family:Segoe UI,Arial;
+box-shadow:0 0 30px rgba(0,255,255,0.25);
+z-index:999999;
+}
+
+#structSimBox h2{
+margin:0 0 12px 0;
+color:#00f7ff;
+font-size:18px;
+}
+
+#structCanvas{
+background:#050a14;
+border-radius:10px;
+display:block;
+margin-top:10px;
+}
+
+#stressSlider{
+width:100%;
+margin-top:8px;
+}
+</style>
+
+<div id="structSimBox">
+<h2>Advanced Structural Simulation</h2>
+
+<label>Stress Intensity</label>
+<input type="range" id="stressSlider" min="0" max="100" value="30">
+
+<canvas id="structCanvas" width="340" height="200"></canvas>
+</div>
+
+<script>
+(function(){
+
+const canvas = document.getElementById("structCanvas");
+const ctx = canvas.getContext("2d");
+const slider = document.getElementById("stressSlider");
+
+let cracks = [];
+let waves = [];
+let stressValue = 30;
+
+function createCrack(){
+let x = Math.random() * canvas.width;
+let y = canvas.height - 20;
+cracks.push({x:x, y:y, length:0});
+}
+
+function draw3DBar(){
+let height = 120 + stressValue;
+let x = canvas.width/2 - 30;
+let y = canvas.height - height;
+
+let depth = 20;
+
+ctx.fillStyle="#00f7ff";
+ctx.fillRect(x,y,60,height);
+
+ctx.fillStyle="#0099aa";
+ctx.beginPath();
+ctx.moveTo(x+60,y);
+ctx.lineTo(x+60+depth,y-depth);
+ctx.lineTo(x+60+depth,y+height-depth);
+ctx.lineTo(x+60,y+height);
+ctx.closePath();
+ctx.fill();
+
+ctx.fillStyle="#33f0ff";
+ctx.beginPath();
+ctx.moveTo(x,y);
+ctx.lineTo(x+depth,y-depth);
+ctx.lineTo(x+60+depth,y-depth);
+ctx.lineTo(x+60,y);
+ctx.closePath();
+ctx.fill();
+}
+
+function drawPressureWaves(){
+waves.forEach((wave,i)=>{
+ctx.beginPath();
+ctx.arc(canvas.width/2, canvas.height-20, wave.radius, 0, Math.PI*2);
+ctx.strokeStyle="rgba(255,0,0,"+(1-wave.radius/200)+")";
+ctx.stroke();
+wave.radius+=2;
+if(wave.radius>200) waves.splice(i,1);
+});
+}
+
+function drawCracks(){
+cracks.forEach((crack,i)=>{
+ctx.beginPath();
+ctx.moveTo(crack.x, crack.y);
+ctx.lineTo(crack.x + (Math.random()*10-5), crack.y - crack.length);
+ctx.strokeStyle="red";
+ctx.lineWidth=1.5;
+ctx.stroke();
+crack.length += 1;
+
+if(crack.length > 60){
+cracks.splice(i,1);
+}
+});
+}
+
+function update(){
+
+ctx.clearRect(0,0,canvas.width,canvas.height);
+
+draw3DBar();
+drawPressureWaves();
+drawCracks();
+
+if(stressValue > 70){
+if(Math.random() < 0.1) createCrack();
+}
+
+if(stressValue > 50){
+if(Math.random() < 0.05){
+waves.push({radius:10});
+}
+}
+
+requestAnimationFrame(update);
+}
+
+slider.oninput = function(){
+stressValue = parseInt(this.value);
+};
+
+update();
+
+})();
+</script>
+<!-- ================= END STRUCTURAL VISUAL ADDON ================= -->
+<!-- ================= PREMIUM APP BRAND HEADER ================= -->
+
+<!-- Google Font -->
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&display=swap" rel="stylesheet">
+
+<style>
+#brandContainer{
+position:fixed;
+top:0;
+left:0;
+width:100%;
+text-align:center;
+padding:25px 0;
+background:linear-gradient(180deg, rgba(5,10,20,0.95), rgba(5,10,20,0.6), transparent);
+z-index:999999;
+pointer-events:none;
+}
+
+#brandTitle{
+font-family:'Orbitron',sans-serif;
+font-size:42px;
+letter-spacing:4px;
+font-weight:800;
+background:linear-gradient(90deg,#00f7ff,#00c3ff,#00f7ff);
+background-size:200% auto;
+-webkit-background:text;
+-webkit-text-fill-color:transparent;
+animation:gradientMove 6s linear infinite, floatGlow 4s ease-in-out infinite;
+}
+
+#brandSub{
+margin-top:8px;
+font-size:14px;
+color:#a0faff;
+letter-spacing:2px;
+opacity:0;
+animation:fadeIn 2s ease forwards;
+animation-delay:1s;
+}
+
+#devCredit{
+position:fixed;
+bottom:15px;
+left:50%;
+transform:translateX(-50%);
+font-family:'Orbitron',sans-serif;
+font-size:13px;
+color:#00f7ff;
+letter-spacing:2px;
+opacity:0.8;
+animation:pulse 3s infinite;
+z-index:999999;
+}
+
+@keyframes gradientMove{
+0%{background-position:0%}
+100%{background-position:200%}
+}
+
+@keyframes floatGlow{
+0%,100%{text-shadow:0 0 10px rgba(0,247,255,0.5)}
+50%{text-shadow:0 0 25px rgba(0,247,255,0.9)}
+}
+
+@keyframes fadeIn{
+to{opacity:1}
+}
+
+@keyframes pulse{
+0%{opacity:0.5}
+50%{opacity:1}
+100%{opacity:0.5}
+}
+</style>
+
+<div id="brandContainer">
+<div id="brandTitle">GeoStruct AI</div>
+<div id="brandSub">Next-Gen Geohazard Analysis & Simulation</div>
+
+<div id="devCredit">
+Developed by Atharv Moon
+</div>
+
+<!-- ================= END BRAND HEADER ================= -->
+
+</body>
+</html>
